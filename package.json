@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "postinstall": "node node_modules/puppeteer/install.mjs",
+    "puppeteer:install": "npx puppeteer browsers install chrome"
   },
   "engines": {
     "node": ">=20"

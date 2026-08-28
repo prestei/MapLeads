@@ -1,8 +1,60 @@
-import puppeteer, { Browser, Page } from "puppeteer";
+import { existsSync } from "node:fs";
+import puppeteer, { Browser, LaunchOptions, Page } from "puppeteer";
 import { Lead, ScrapeResult } from "@/types/lead";
 
 const DEFAULT_MAX_RESULTS = 50;
 const HEADLESS = process.env.HEADLESS !== "false";
+
+const BROWSER_ARGS = [
+  "--no-sandbox",
+  "--disable-setuid-sandbox",
+  "--disable-dev-shm-usage",
+  "--disable-gpu",
+  "--disable-background-networking",
+  "--disable-default-apps",
+  "--disable-extensions",
+  "--disable-sync",
+  "--lang=pt-BR",
+  "--window-size=1365,900",
+];
+
+function resolveSystemChromePath(): string | undefined {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+    return process.env.PUPPETEER_EXECUTABLE_PATH;
+  }
+
+  return [
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].find((path) => existsSync(path));
+}
+
+async function launchBrowser(): Promise<Browser> {
+  const options: LaunchOptions = {
+    headless: HEADLESS,
+    args: BROWSER_ARGS,
+  };
+
+  try {
+    return await puppeteer.launch(options);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!message.includes("Could not find Chrome")) {
+      throw err;
+    }
+
+    const executablePath = resolveSystemChromePath();
+    if (!executablePath) {
+      throw new Error(
+        `${message}\n\nInstale o Chrome do Puppeteer com: npm run puppeteer:install`
+      );
+    }
+
+    return puppeteer.launch({ ...options, executablePath });
+  }
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -275,21 +327,7 @@ export async function scrapeLeads(
     Math.max(Number(options.maxResults || DEFAULT_MAX_RESULTS), 1),
     200
   );
-  const browser = await puppeteer.launch({
-    headless: HEADLESS,
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-gpu",
-      "--disable-background-networking",
-      "--disable-default-apps",
-      "--disable-extensions",
-      "--disable-sync",
-      "--lang=pt-BR",
-      "--window-size=1365,900",
-    ],
-  });
+  const browser = await launchBrowser();
 
   try {
     const byId = new Map<string, Lead>();

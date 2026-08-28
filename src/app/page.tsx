@@ -547,12 +547,11 @@ export default function Home() {
                 </span>
                 {!isSheetsConfigured && (
                   <span
-                    className="badge badge-subtle badge-warning"
+                    className="badge badge-subtle badge-warning sheets-config-badge"
                     onClick={(e) => {
                       e.preventDefault();
                       setShowConfigModal(true);
                     }}
-                    style={{ cursor: "pointer", marginLeft: "auto" }}
                   >
                     Configurar .env
                   </span>

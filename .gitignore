@@ -13,6 +13,9 @@
 # production
 /build
 
+# puppeteer
+/.cache/
+
 # misc
 .DS_Store
 *.pem
