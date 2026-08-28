@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import puppeteer, { Browser, LaunchOptions, Page } from "puppeteer";
 import { Lead, ScrapeResult } from "@/types/lead";
 
@@ -19,16 +20,28 @@ const BROWSER_ARGS = [
 ];
 
 function resolveSystemChromePath(): string | undefined {
-  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH && existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
     return process.env.PUPPETEER_EXECUTABLE_PATH;
   }
 
-  return [
+  const localAppData = process.env.LOCALAPPDATA;
+  const programFiles = process.env.PROGRAMFILES;
+  const programFilesX86 = process.env["PROGRAMFILES(X86)"];
+
+  const candidates = [
+    programFiles && join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
+    programFilesX86 && join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
+    localAppData && join(localAppData, "Google", "Chrome", "Application", "chrome.exe"),
+    programFiles && join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
+    programFilesX86 && join(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
     "/usr/bin/google-chrome-stable",
     "/usr/bin/google-chrome",
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
-  ].find((path) => existsSync(path));
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ];
+
+  return candidates.find((path): path is string => Boolean(path) && existsSync(path));
 }
 
 async function launchBrowser(): Promise<Browser> {
@@ -37,22 +50,18 @@ async function launchBrowser(): Promise<Browser> {
     args: BROWSER_ARGS,
   };
 
+  const executablePath = resolveSystemChromePath();
+  if (executablePath) {
+    return puppeteer.launch({ ...options, executablePath });
+  }
+
   try {
     return await puppeteer.launch(options);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    if (!message.includes("Could not find Chrome")) {
-      throw err;
-    }
-
-    const executablePath = resolveSystemChromePath();
-    if (!executablePath) {
-      throw new Error(
-        `${message}\n\nInstale o Chrome do Puppeteer com: npm run puppeteer:install`
-      );
-    }
-
-    return puppeteer.launch({ ...options, executablePath });
+    throw new Error(
+      `${message}\n\nInstale o Google Chrome ou rode: npm run puppeteer:install`
+    );
   }
 }
 
