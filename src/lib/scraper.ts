@@ -41,7 +41,7 @@ function resolveSystemChromePath(): string | undefined {
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ];
 
-  return candidates.find((path): path is string => Boolean(path) && existsSync(path));
+  return candidates.find((path): path is string => typeof path === "string" && existsSync(path));
 }
 
 async function launchBrowser(): Promise<Browser> {
