@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["puppeteer", "googleapis"],
+  serverExternalPackages: ["puppeteer", "puppeteer-core", "@sparticuz/chromium", "googleapis"],
+  outputFileTracingIncludes: {
+    "/api/search": ["./node_modules/@sparticuz/chromium/**/*"],
+  },
 };
 
 export default nextConfig;

@@ -5,6 +5,7 @@ import { Lead, ScrapeResult } from "@/types/lead";
 
 const DEFAULT_MAX_RESULTS = 50;
 const HEADLESS = process.env.HEADLESS !== "false";
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 const BROWSER_ARGS = [
   "--no-sandbox",
@@ -44,7 +45,37 @@ function resolveSystemChromePath(): string | undefined {
   return candidates.find((path): path is string => typeof path === "string" && existsSync(path));
 }
 
+async function launchServerlessBrowser(): Promise<Browser> {
+  const chromiumModule = await import("@sparticuz/chromium");
+  const puppeteerModule = await import("puppeteer-core");
+  const chromium = chromiumModule.default;
+  const puppeteerCore = puppeteerModule.default ?? puppeteerModule;
+
+  chromium.setGraphicsMode = false;
+
+  const browser = await puppeteerCore.launch({
+    args: await puppeteerCore.defaultArgs({
+      args: [...chromium.args, "--lang=pt-BR", "--disable-dev-shm-usage"],
+      headless: "shell",
+    }),
+    defaultViewport: { width: 1365, height: 900 },
+    executablePath: await chromium.executablePath(),
+    headless: "shell",
+  });
+
+  return browser as unknown as Browser;
+}
+
 async function launchBrowser(): Promise<Browser> {
+  if (IS_SERVERLESS) {
+    try {
+      return await launchServerlessBrowser();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`Falha ao iniciar o Chromium na Vercel: ${message}`);
+    }
+  }
+
   const options: LaunchOptions = {
     headless: HEADLESS,
     args: BROWSER_ARGS,
@@ -306,7 +337,7 @@ async function scrapeQuery(browser: Browser, textQuery: string, maxResults: numb
     await page.close().catch(() => {});
 
     const leads: Lead[] = [];
-    const CONCURRENCY = 3;
+    const CONCURRENCY = IS_SERVERLESS ? 1 : 3;
 
     for (let i = 0; i < links.length; i += CONCURRENCY) {
       const batch = links.slice(i, i + CONCURRENCY);

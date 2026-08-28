@@ -26,7 +26,7 @@ function hasSystemChrome() {
   return candidates.some((path) => path && existsSync(path));
 }
 
-const skipDownload = hasSystemChrome();
+const skipDownload = hasSystemChrome() || Boolean(process.env.VERCEL);
 
 /** Cache local ao projeto — evita depender de $HOME (ex.: sandbox do Cursor). */
 module.exports = {
